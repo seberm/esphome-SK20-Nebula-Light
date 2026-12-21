@@ -59,8 +59,10 @@ The nebula light should now connect to your Wifi and/or host its own fallback AP
   scene, or switch to the next scene when it is already on.
 - Long press (1 s): turn the device off.
 - The device turns itself off after 90 minutes.
-- The last used scene is stored in flash and survives reboots; the device
-  always starts off.
+- The last used scene is kept in RAM only: it survives turning the device
+  off, but after a reboot or power loss the device starts with the first
+  scene. Nothing is written to flash on scene changes or on turning on/off.
+- The device always starts off.
 
 Scenes: Red, Blue, Green, Dimmed, Full and Party (color changes twice per
 second, blinking laser, faster rotation).
