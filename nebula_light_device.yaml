@@ -29,6 +29,17 @@ light:
           transition_length: 30s
           min_brightness: 5%
           max_brightness: 100%
+      # Used by the party scene. Hard color switches twice per second; keep
+      # it at or below ~3 changes per second (photosensitivity).
+      - strobe:
+          name: Party Colors
+          colors:
+            - {red: 100%, green: 0%, blue: 0%, duration: 500ms}
+            - {red: 100%, green: 70%, blue: 0%, duration: 500ms}
+            - {red: 0%, green: 100%, blue: 0%, duration: 500ms}
+            - {red: 0%, green: 80%, blue: 100%, duration: 500ms}
+            - {red: 0%, green: 0%, blue: 100%, duration: 500ms}
+            - {red: 100%, green: 0%, blue: 100%, duration: 500ms}
 
   - platform: monochromatic
     name: "${device_name} Laser"
@@ -36,6 +47,13 @@ light:
     id: laser
     output: laser_pwm
     restore_mode: ALWAYS_OFF
+    effects:
+      # Used by the party scene: 0.5 s on, 0.5 s off.
+      - strobe:
+          name: Party Blink
+          colors:
+            - {state: true, brightness: 100%, duration: 500ms}
+            - {state: false, duration: 500ms}
 
   # Button LED (UP/Down position, no brightness control)
   - platform: status_led
@@ -178,8 +196,8 @@ script:
             - switch.turn_on: switch_main
 
   # Apply the scene currently selected in select_scene. Every scene sets the
-  # effect of both lights explicitly, so an effect does not keep running in the
-  # next scene.
+  # effect of both lights explicitly, so an effect (party scene) does not keep
+  # running in the next scene.
   - id: script_apply_scene
     mode: restart
     then:
@@ -291,6 +309,24 @@ script:
                 id: motor
                 speed: 40
 
+      # [INDEX=5]: Scene - Party (color changes and laser blinking, faster
+      # rotation)
+      - if:
+          condition:
+            lambda: "return (id(select_scene).active_index() == 5);"
+          then:
+            - light.turn_on:
+                id: rgb_light
+                brightness: 100%
+                effect: Party Colors
+            - light.turn_on:
+                id: laser
+                brightness: 100%
+                effect: Party Blink
+            - fan.turn_on:
+                id: motor
+                speed: 70
+
 select:
   platform: template
   name: "${device_name} Scene"
@@ -302,6 +338,7 @@ select:
     - "Scene - Green"     # 2
     - "Scene - Dimmed"    # 3
     - "Scene - Full"      # 4
+    - "Scene - Party"     # 5
   optimistic: true
   # Remember the last scene across turn off and reboots (the device starts
   # off, see the setup check below).
