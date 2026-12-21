@@ -75,7 +75,10 @@ fan:
   icon: mdi:rotate-right
   id: motor
   output: motor_pwm
-  restore_mode: ALWAYS_OFF
+  # NO_RESTORE, not ALWAYS_OFF: ALWAYS_OFF saves the fan state to flash on
+  # every change. The motor still starts off, because the PWM output turns
+  # off on setup.
+  restore_mode: NO_RESTORE
 
 # The template switch representing the device is currently active (laser/light
 # or motor is ON). It uses remote_values (the requested state), not
@@ -88,9 +91,8 @@ switch:
     id: switch_main
     lambda: "return (id(motor).state || id(laser).remote_values.is_on() || id(rgb_light).remote_values.is_on());"
 
-    # Turn on the currently selected scene. The scene select restores its
-    # value from flash, so this is the last used scene (the first scene if
-    # none was stored yet).
+    # Turn on the currently selected scene, i.e. the last used scene (the
+    # first scene after power on).
     turn_on_action:
       - select.set_index:
           id: select_scene
@@ -340,12 +342,12 @@ select:
     - "Scene - Full"      # 4
     - "Scene - Party"     # 5
   optimistic: true
-  # Remember the last scene across turn off and reboots (the device starts
-  # off, see the setup check below).
-  restore_value: true
+  # The last scene is kept in RAM only (no restore_value), so it survives
+  # turning the device off but not a reboot or power loss. This avoids a flash
+  # write on every scene change.
   on_value:
     then:
-      # The select publishes its initial/restored value during setup, before
+      # The select publishes its initial value during setup, before
       # the lights are set up. Applying a scene then would turn the device on
       # at boot, start the turn off timer, and start light effects before the
       # lights have initialized them. Only apply scenes after setup.
