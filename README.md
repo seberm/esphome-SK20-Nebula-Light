@@ -52,3 +52,31 @@ The last program will guide you through the jailbreaking procedure, asking you f
 - `star_nebula_bk7231t.ota.ug.bin`
 
 The nebula light should now connect to your Wifi and/or host its own fallback AP.
+
+## Usage
+
+- Short press of the device button: turn the device on with the last used
+  scene, or switch to the next scene when it is already on.
+- Long press (1 s): turn the device off.
+- The device turns itself off after 90 minutes.
+- The last used scene is stored in flash and survives reboots; the device
+  always starts off.
+
+Scenes: Red, Blue, Green, Dimmed and Full.
+
+To control the device from a remote button (e.g. a Zigbee button in Home
+Assistant), press the `<device_name> Button Click` button entity, which behaves
+like a short press of the device button, and turn off the
+`<device_name> Main Switch` for a long press. Do not use `select.select_next` on
+the scene select for that: selecting a scene always turns the device on, so it
+would come up with the next scene instead of the last one.
+
+```yaml
+# Home Assistant automation actions (entity ids depend on your device name)
+- action: button.press
+  target:
+    entity_id: button.nebula_button_click
+- action: switch.turn_off
+  target:
+    entity_id: switch.nebula_main_switch
+```

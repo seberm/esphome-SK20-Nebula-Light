@@ -5,12 +5,6 @@
 # - https://github.com/fonix232/esphome_nebula_light
 # - https://github.com/kireque/esphome_nebula_light/issues/8
 
-globals:
-  - id: global_scene_id
-    type: size_t
-    restore_value: yes
-    initial_value: "0"
-
 light:
   - platform: rgb
     name: "${device_name} Light"
@@ -66,19 +60,25 @@ fan:
   restore_mode: ALWAYS_OFF
 
 # The template switch representing the device is currently active (laser/light
-# or motor is ON).
+# or motor is ON). It uses remote_values (the requested state), not
+# current_values: the latter stays on during the 1 s fade-out after a turn off,
+# so a click right after turning the device off would switch to the next scene
+# instead of turning the device back on.
 switch:
   - platform: template
     name: "${device_name} Main Switch"
     id: switch_main
-    lambda: "return (id(motor).state || id(laser).current_values.is_on() || id(rgb_light).current_values.is_on());"
+    lambda: "return (id(motor).state || id(laser).remote_values.is_on() || id(rgb_light).remote_values.is_on());"
 
-    # Turn on the last scene. In a case there is no last scene saved, use the
-    # first scene in select (id=0).
+    # Turn on the currently selected scene. The scene select restores its
+    # value from flash, so this is the last used scene (the first scene if
+    # none was stored yet).
     turn_on_action:
       - select.set_index:
           id: select_scene
-          index: !lambda "return id(global_scene_id);"
+          index: !lambda |-
+            auto index = id(select_scene).active_index();
+            return index.has_value() ? index.value() : 0;
 
     # Completely turn off the laser, light, motor and button LED
     turn_off_action:
@@ -88,12 +88,16 @@ switch:
       - light.turn_off: button_led0
       - script.stop: script_turn_off_timer
 
-      # Remember currently selected scene
-      - lambda: |-
-          auto index = id(select_scene).active_index();
-          if (index.has_value()) {
-            id(global_scene_id) = index.value();
-          }
+# Same as a short press of the physical button: turn the device on with the
+# last scene when it is off, otherwise switch to the next scene. Use this from
+# remote buttons (e.g. a Home Assistant automation) instead of select_next,
+# which always switches the scene and so turns the device on with the next one.
+button:
+  - platform: template
+    name: "${device_name} Button Click"
+    icon: mdi:gesture-tap-button
+    on_press:
+      - script.execute: script_click
 
 output:
   - platform: libretiny_pwm
@@ -139,19 +143,10 @@ binary_sensor:
       inverted: true
     name: "${device_name} Button"
 
-    # Change the scene on short press/click
+    # Short press/click: turn on, or change the scene when already on
     on_click:
       then:
-        # Do not switch the scene when all the components (switch_main) are
-        # turned off. Allow the scene switching only when the switch_main is
-        # on. When the switch is off, just turn it on.
-        - if:
-            condition:
-              - switch.is_on: switch_main
-            then:
-              - select.next: select_scene
-            else:
-              - switch.turn_on: switch_main
+        - script.execute: script_click
 
     # Turn off after a button long press
     on_multi_click:
@@ -160,26 +155,33 @@ binary_sensor:
         then:
           - switch.turn_off: switch_main
 
-# Turn off the light, laser and motor automatically after a specified delay
 script:
+  # Turn off the light, laser and motor automatically after a specified delay
   - id: script_turn_off_timer
     mode: restart
     then:
       - delay: 90min
       - switch.turn_off: switch_main
 
-select:
-  platform: template
-  name: "${device_name} Scene"
-  id: select_scene
-  options:
-    - "Scene - Red"    # 0
-    - "Scene - Blue"   # 1
-    - "Scene - Green"  # 2
-    - "Scene - Dimmed" # 3
-    - "Scene - Full"   # 4
-  optimistic: true
-  on_value:
+  # Do not switch the scene when all the components (switch_main) are turned
+  # off. Allow the scene switching only when the switch_main is on. When the
+  # switch is off, just turn it on (with the last scene).
+  - id: script_click
+    mode: single
+    then:
+      - if:
+          condition:
+            - switch.is_on: switch_main
+          then:
+            - select.next: select_scene
+          else:
+            - switch.turn_on: switch_main
+
+  # Apply the scene currently selected in select_scene. Every scene sets the
+  # effect of both lights explicitly, so an effect does not keep running in the
+  # next scene.
+  - id: script_apply_scene
+    mode: restart
     then:
       # Always reset the timer script
       - script.stop: script_turn_off_timer
@@ -196,12 +198,14 @@ select:
           then:
             - light.turn_on:
                 id: rgb_light
+                effect: none
                 brightness: 50%
                 red: 80%
                 green: 0%
                 blue: 50%
             - light.turn_on:
                 id: laser
+                effect: none
                 brightness: 60%
             - fan.turn_on:
                 id: motor
@@ -214,12 +218,14 @@ select:
           then:
             - light.turn_on:
                 id: rgb_light
+                effect: none
                 brightness: 50%
                 red: 50%
                 green: 0%
                 blue: 100%
             - light.turn_on:
                 id: laser
+                effect: none
                 brightness: 60%
             - fan.turn_on:
                 id: motor
@@ -232,12 +238,14 @@ select:
           then:
             - light.turn_on:
                 id: rgb_light
+                effect: none
                 brightness: 50%
                 red: 0%
                 green: 60%
                 blue: 30%
             - light.turn_on:
                 id: laser
+                effect: none
                 brightness: 60%
             - fan.turn_on:
                 id: motor
@@ -250,12 +258,14 @@ select:
           then:
             - light.turn_on:
                 id: rgb_light
+                effect: none
                 brightness: 50%
                 red: 5%
                 green: 5%
                 blue: 5%
             - light.turn_on:
                 id: laser
+                effect: none
                 brightness: 40%
             - fan.turn_on:
                 id: motor
@@ -268,13 +278,42 @@ select:
           then:
             - light.turn_on:
                 id: rgb_light
+                effect: none
                 brightness: 100%
                 red: 100%
                 green: 100%
                 blue: 100%
             - light.turn_on:
                 id: laser
+                effect: none
                 brightness: 100%
             - fan.turn_on:
                 id: motor
                 speed: 40
+
+select:
+  platform: template
+  name: "${device_name} Scene"
+  id: select_scene
+  # Append new scenes at the end: the stored value is the option index.
+  options:
+    - "Scene - Red"       # 0
+    - "Scene - Blue"      # 1
+    - "Scene - Green"     # 2
+    - "Scene - Dimmed"    # 3
+    - "Scene - Full"      # 4
+  optimistic: true
+  # Remember the last scene across turn off and reboots (the device starts
+  # off, see the setup check below).
+  restore_value: true
+  on_value:
+    then:
+      # The select publishes its initial/restored value during setup, before
+      # the lights are set up. Applying a scene then would turn the device on
+      # at boot, start the turn off timer, and start light effects before the
+      # lights have initialized them. Only apply scenes after setup.
+      - if:
+          condition:
+            lambda: "return App.is_setup_complete();"
+          then:
+            - script.execute: script_apply_scene
