@@ -144,6 +144,9 @@ output:
     id: motor_pwm
     pin: P6
     min_power: 15%
+    # Without this, min_power also applies to 0: the "off" motor got 15 %
+    # duty.
+    zero_means_zero: true
 
   - platform: gpio
     id: button_led0_gpio
