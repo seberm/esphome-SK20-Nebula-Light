@@ -62,7 +62,8 @@ The nebula light should now connect to your Wifi and/or host its own fallback AP
 - The last used scene is stored in flash and survives reboots; the device
   always starts off.
 
-Scenes: Red, Blue, Green, Dimmed and Full.
+Scenes: Red, Blue, Green, Dimmed, Full and Party (color changes twice per
+second, blinking laser, faster rotation).
 
 To control the device from a remote button (e.g. a Zigbee button in Home
 Assistant), press the `<device_name> Button Click` button entity, which behaves
