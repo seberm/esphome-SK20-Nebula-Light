@@ -201,8 +201,8 @@ script:
             - switch.turn_on: switch_main
 
   # Apply the scene currently selected in select_scene. Every scene sets the
-  # effect of both lights explicitly, so an effect (party scene) does not keep
-  # running in the next scene.
+  # effect of both lights explicitly ("None" for no effect), so an effect
+  # (party scene) does not keep running in the next scene.
   - id: script_apply_scene
     mode: restart
     then:
@@ -214,123 +214,56 @@ script:
       - light.turn_on:
           id: button_led0
 
-      # [INDEX=0]: Scene - Red
-      - if:
-          condition:
-            lambda: "return (id(select_scene).active_index() == 0);"
-          then:
-            - light.turn_on:
-                id: rgb_light
-                effect: none
-                brightness: 50%
-                red: 80%
-                green: 0%
-                blue: 50%
-            - light.turn_on:
-                id: laser
-                effect: none
-                brightness: 60%
-            - fan.turn_on:
-                id: motor
-                speed: 40
+      - lambda: |-
+          struct Scene {
+            float rgb_brightness;
+            float red, green, blue;  // ignored when rgb_effect is set
+            const char *rgb_effect;
+            float laser_brightness;
+            const char *laser_effect;
+            int motor_speed;
+          };
+          // One row per select_scene option, in the same order.
+          static const Scene SCENES[] = {
+              // rgb: brightness, red, green, blue, effect; laser: brightness,
+              // effect; motor speed
+              {0.50f, 0.80f, 0.00f, 0.50f, "None", 0.60f, "None", 40},  // Red
+              {0.50f, 0.50f, 0.00f, 1.00f, "None", 0.60f, "None", 40},  // Blue
+              {0.50f, 0.00f, 0.60f, 0.30f, "None", 0.60f, "None", 40},  // Green
+              {0.50f, 0.05f, 0.05f, 0.05f, "None", 0.40f, "None", 40},  // Dimmed
+              {1.00f, 1.00f, 1.00f, 1.00f, "None", 1.00f, "None", 40},  // Full
+              {1.00f, 0.00f, 0.00f, 0.00f, "Party Colors", 1.00f, "Party Blink", 70},  // Party
+          };
+          constexpr size_t SCENE_COUNT = sizeof(SCENES) / sizeof(SCENES[0]);
 
-      # [INDEX=1]: Scene - Blue
-      - if:
-          condition:
-            lambda: "return (id(select_scene).active_index() == 1);"
-          then:
-            - light.turn_on:
-                id: rgb_light
-                effect: none
-                brightness: 50%
-                red: 50%
-                green: 0%
-                blue: 100%
-            - light.turn_on:
-                id: laser
-                effect: none
-                brightness: 60%
-            - fan.turn_on:
-                id: motor
-                speed: 40
+          auto index = id(select_scene).active_index();
+          if (!index.has_value() || index.value() >= SCENE_COUNT) {
+            ESP_LOGE("nebula", "No scene defined for the selected option");
+            return;
+          }
+          const Scene &scene = SCENES[index.value()];
+          const bool rgb_effect = strcmp(scene.rgb_effect, "None") != 0;
 
-      # [INDEX=2]: Scene - Green
-      - if:
-          condition:
-            lambda: "return (id(select_scene).active_index() == 2);"
-          then:
-            - light.turn_on:
-                id: rgb_light
-                effect: none
-                brightness: 50%
-                red: 0%
-                green: 60%
-                blue: 30%
-            - light.turn_on:
-                id: laser
-                effect: none
-                brightness: 60%
-            - fan.turn_on:
-                id: motor
-                speed: 40
+          auto rgb_call = id(rgb_light).make_call();
+          rgb_call.set_state(true);
+          rgb_call.set_brightness(scene.rgb_brightness);
+          if (!rgb_effect) {
+            rgb_call.set_red(scene.red);
+            rgb_call.set_green(scene.green);
+            rgb_call.set_blue(scene.blue);
+          }
+          rgb_call.set_effect(scene.rgb_effect);
+          rgb_call.perform();
 
-      # [INDEX=3]: Scene - Dimmed
-      - if:
-          condition:
-            lambda: "return (id(select_scene).active_index() == 3);"
-          then:
-            - light.turn_on:
-                id: rgb_light
-                effect: none
-                brightness: 50%
-                red: 5%
-                green: 5%
-                blue: 5%
-            - light.turn_on:
-                id: laser
-                effect: none
-                brightness: 40%
-            - fan.turn_on:
-                id: motor
-                speed: 40
+          auto laser_call = id(laser).make_call();
+          laser_call.set_state(true);
+          laser_call.set_brightness(scene.laser_brightness);
+          laser_call.set_effect(scene.laser_effect);
+          laser_call.perform();
 
-      # [INDEX=4]: Scene - Full
-      - if:
-          condition:
-            lambda: "return (id(select_scene).active_index() == 4);"
-          then:
-            - light.turn_on:
-                id: rgb_light
-                effect: none
-                brightness: 100%
-                red: 100%
-                green: 100%
-                blue: 100%
-            - light.turn_on:
-                id: laser
-                effect: none
-                brightness: 100%
-            - fan.turn_on:
-                id: motor
-                speed: 40
-
-      # [INDEX=5]: Scene - Party (color changes and laser blinking, faster
-      # rotation)
-      - if:
-          condition:
-            lambda: "return (id(select_scene).active_index() == 5);"
-          then:
-            - light.turn_on:
-                id: rgb_light
-                brightness: 100%
-                effect: Party Colors
-            - light.turn_on:
-                id: laser
-                brightness: 100%
-                effect: Party Blink
-            - fan.turn_on:
-                id: motor
-                speed: 70
+          auto motor_call = id(motor).turn_on();
+          motor_call.set_speed(scene.motor_speed);
+          motor_call.perform();
 
 select:
   platform: template
