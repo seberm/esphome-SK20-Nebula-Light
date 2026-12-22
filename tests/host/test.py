@@ -7,7 +7,7 @@ entity states after every step and compares them with expected.txt. It also
 fails when:
 - a preference changes during the scenario (that would be a flash write on
   the device),
-- the party scene does not blink the laser,
+- the laser does not blink during a step that ends in the party scene,
 - the motor output is not 0 after boot or after turning off,
 - the firmware logs an error.
 With --update, expected.txt is rewritten from this run instead.
@@ -26,6 +26,9 @@ UPDATE = "--update" in sys.argv[4:]
 PORT = 16053
 PREFDIR = os.path.join(WORK, "prefs")
 SETTLE = 2.0  # seconds after each step; light transitions take 1 s
+# Minimum laser on/off switches during a step that ends in the party scene.
+# Party Blink switches every 0.5 s, so a step (>= SETTLE) has about 4.
+MIN_PARTY_TOGGLES = 2
 
 trace = []
 failures = []
@@ -59,7 +62,9 @@ class Session:
     def entity(self, name):
         return self.keys[name]
 
-    def snapshot(self, step):
+    def snapshot(self, step, log):
+        """Record the entity states after a step; log is the firmware log
+        written during the step."""
         prefs = read_prefs()
         if self.prefs is not None and prefs != self.prefs:
             failures.append(f"[{self.phase}] {step}: preferences changed (flash write)")
@@ -86,6 +91,19 @@ class Session:
         trace.append(line)
         print(line, flush=True)
 
+        if fmt("Nebula Scene") == "Scene - Party" and fmt("Nebula Main Switch") == "True":
+            toggles = laser_toggles(log)
+            print(f"  laser on/off switches in this step: {toggles}", flush=True)
+            if toggles < MIN_PARTY_TOGGLES:
+                failures.append(f"[{self.phase}] {step}: laser switched on/off only {toggles} times (party scene)")
+
+    def snapshot_log(self, step, log_path, start):
+        with open(log_path, "rb") as f:
+            f.seek(start)
+            log = f.read()
+        self.snapshot(step, log.decode(errors="replace").splitlines())
+        return start + len(log)
+
     async def run(self, steps):
         log_path = os.path.join(WORK, f"run-{self.phase}.log")
         env = dict(os.environ, ESPHOME_PREFDIR=PREFDIR)
@@ -108,13 +126,15 @@ class Session:
                 self.keys[name] = e.key
             cli.subscribe_states(self.on_state)
             await asyncio.sleep(SETTLE)
-            self.snapshot("boot")
+            # The logger flushes every line, so the file size marks the
+            # start of the next step in the log.
+            pos = self.snapshot_log("boot", log_path, 0)
             for step, action in steps:
                 await action(self, cli)
                 await asyncio.sleep(SETTLE)
                 if proc.poll() is not None:
                     raise RuntimeError(f"firmware exited during '{step}'")
-                self.snapshot(step)
+                pos = self.snapshot_log(step, log_path, pos)
             await cli.disconnect()
         except BaseException:
             print(f"--- last lines of {log_path} ---", file=sys.stderr)
@@ -169,10 +189,10 @@ def select(option, hold=0.0):
     return action
 
 
-def laser_toggles(log_path):
+def laser_toggles(lines):
     """Number of laser on/off switches (0 <-> 1) written to the output."""
     values = []
-    for line in open(log_path, errors="replace"):
+    for line in lines:
         m = re.search(r"laser_pwm=([\d.]+)", line)
         if m and float(m.group(1)) in (0.0, 1.0):
             v = float(m.group(1))
@@ -214,10 +234,6 @@ async def main():
         ]
     )
     log_b = await Session("B").run([("click after restart", click), ("off", turn_off)])
-
-    toggles = laser_toggles(log_a)
-    if toggles < 4:
-        failures.append(f"party scene: laser switched on/off only {toggles} times")
     for log in (log_a, log_b):
         failures.extend(f"firmware error: {e}" for e in errors_in(log))
         motor = motor_writes(log)
@@ -243,7 +259,7 @@ async def main():
     if failures:
         print("\nFAILED:\n" + "\n".join(failures), file=sys.stderr)
         sys.exit(1)
-    print(f"\nOK: {len(trace)} steps, laser toggles {toggles}, no preference changes")
+    print(f"\nOK: {len(trace)} steps")
 
 
 asyncio.run(main())
