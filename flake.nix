@@ -22,6 +22,7 @@
         devShells.default = pkgs.mkShell {
           packages = [
             pkgs.esphome
+            pkgs.gcc
             pkgs.git
             pkgs.yamllint
             python
