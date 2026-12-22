@@ -59,4 +59,8 @@ jobs:
         with:
           path: .cache/platformio
           key: platformio-${{ hashFiles('flake.lock') }}
+      # firmware-check runs in a buildFHSEnv (bubblewrap), which needs an
+      # unprivileged user namespace. Ubuntu 24.04 blocks those by default
+      # through AppArmor ("bwrap: setting up uid map: Permission denied").
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: nix run .#firmware-check
