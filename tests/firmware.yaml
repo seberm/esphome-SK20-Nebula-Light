@@ -1,0 +1,68 @@
+---
+# Full device firmware as deployed (WiFi, OTA, API, web server, diagnostic
+# sensors), built from the files in this checkout. Used by
+# tests/firmware-check.sh with the dummy tests/secrets.yaml.
+
+substitutions:
+  device_name: "Nebula"
+
+esphome:
+  name: nebula
+
+packages:
+  platform: !include ../platform_bk72xx.yaml
+  device: !include ../nebula_light_device.yaml
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none
+  fast_connect: true
+  ap:
+    ssid: "Fallback AP ${device_name}"
+    password: !secret wifi_fallback_password
+
+captive_portal:
+
+logger:
+  level: INFO
+
+ota:
+  platform: esphome
+  password: !secret ota_password
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+web_server:
+  port: 80
+  version: 3
+
+time:
+  - platform: homeassistant
+    id: homeassistant_time
+
+binary_sensor:
+  - platform: status
+    name: "${device_name} Status"
+
+sensor:
+  - platform: uptime
+    name: "${device_name} Sensor Uptime"
+    update_interval: 10min
+  - platform: wifi_signal
+    name: "${device_name} Sensor Wifi Signal"
+
+text_sensor:
+  - platform: version
+    name: "${device_name} ESPHome Version"
+  - platform: wifi_info
+    ip_address:
+      name: "${device_name} IP Address"
+    mac_address:
+      name: "${device_name} MAC Address"
+
+switch:
+  - platform: restart
+    name: "${device_name} Sensor Restart"

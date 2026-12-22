@@ -1,0 +1,24 @@
+---
+# Host-platform wrapper for the Nebula device logic (see mkhost.py). The
+# test copies this next to the generated device.yaml.
+
+substitutions:
+  device_name: "Nebula"
+
+esphome:
+  name: nebulatest
+
+host:
+
+logger:
+  level: DEBUG
+
+api:
+  port: 16053
+
+# Write preferences right away, so the test sees every save.
+preferences:
+  flash_write_interval: 1ms
+
+packages:
+  device: !include device.yaml
