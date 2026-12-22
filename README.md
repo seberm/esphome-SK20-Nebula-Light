@@ -106,7 +106,8 @@ nix run .#firmware-check   # full BK72xx firmware build + OTA size check
   motor output is not 0 while off, or when the firmware logs an error. After
   an intended behaviour change, run `nix run .#host-test -- --update`
   and review the diff of `expected.txt`.
-- `firmware-check` (`tests/firmware-check.sh`) validates `recommended_base.yaml`,
+- `firmware-check` (`tests/firmware-check.sh`) validates `recommended_base.yaml`
+  (with its remote package replaced by this checkout's device files),
   compiles `tests/firmware.yaml` (this checkout's device files with WiFi, OTA,
   API and web server, dummy `tests/secrets.yaml`) and checks that the OTA image
   fits the flash partition that OTA updates are staged in.
