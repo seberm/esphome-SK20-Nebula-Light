@@ -1,0 +1,57 @@
+---
+# All jobs use the toolchain pinned by flake.lock, same as `nix develop`
+# locally.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # yamllint + nixfmt
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877  # v32.1.0
+        with:
+          extra_nix_config: "experimental-features = nix-command flakes"
+      - run: nix flake check --print-build-logs
+
+  # Device logic on the ESPHome host platform (tests/host-test.sh)
+  host-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877  # v32.1.0
+        with:
+          extra_nix_config: "experimental-features = nix-command flakes"
+      - run: nix run .#host-test
+
+  # Full BK72xx firmware build + OTA size check (tests/firmware-check.sh)
+  firmware:
+    runs-on: ubuntu-24.04
+    env:
+      # Keep the PlatformIO toolchains in the workspace so they can be cached.
+      PLATFORMIO_CORE_DIR: ${{ github.workspace }}/.cache/platformio
+      # ESPHome embeds the build host's timezone when a time component sets
+      # none.
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877  # v32.1.0
+        with:
+          extra_nix_config: "experimental-features = nix-command flakes"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .cache/platformio
+          key: platformio-${{ hashFiles('flake.lock') }}
+      - run: nix run .#firmware-check

@@ -83,3 +83,33 @@ would come up with the next scene instead of the last one.
   target:
     entity_id: switch.nebula_main_switch
 ```
+
+## Testing
+
+The toolchain (ESPHome, linters) is pinned by `flake.lock`. Run the checks
+locally with Nix, the same way CI (GitHub Actions) runs them on every pull
+request:
+
+```bash
+nix flake check            # yamllint + nixfmt
+nix run .#host-test        # device logic on the ESPHome host platform
+nix run .#firmware-check   # full BK72xx firmware build + OTA size check
+```
+
+- `host-test` (`tests/host-test.sh`, `tests/host/`) builds `nebula_light_device.yaml`
+  for the ESPHome host platform, with the hardware (PWM outputs, button)
+  replaced by template entities, and drives it over the native API: clicks
+  through all scenes, turning off, the device button (click and long press),
+  selecting scenes while off and a restart. It fails when an entity state
+  differs from `tests/host/expected.txt`, when anything is written to flash
+  (preferences), when the laser does not blink in the party scene, when the
+  motor output is not 0 while off, or when the firmware logs an error. After
+  an intended behaviour change, run `nix run .#host-test -- --update`
+  and review the diff of `expected.txt`.
+- `firmware-check` (`tests/firmware-check.sh`) validates `recommended_base.yaml`,
+  compiles `tests/firmware.yaml` (this checkout's device files with WiFi, OTA,
+  API and web server, dummy `tests/secrets.yaml`) and checks that the OTA image
+  fits the flash partition that OTA updates are staged in.
+
+Neither test runs on the real chip: pins, PWM polarity and timing are only
+verified on the device.

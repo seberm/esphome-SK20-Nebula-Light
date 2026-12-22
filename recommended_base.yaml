@@ -1,3 +1,4 @@
+---
 substitutions:
   device_name: "Star Projector"
 
@@ -27,13 +28,13 @@ web_server:
 
 # by default controlling is done via the button and via the web interface
 # if you use homeassistant you can uncomment below code:
-#api:
-#  encryption:
-#    key: !secret api_encryption_key
+# api:
+#   encryption:
+#     key: !secret api_encryption_key
 
 # or via MQTT:
-#mqtt:
-#  broker: !secret mqtt_broker
+# mqtt:
+#   broker: !secret mqtt_broker
 
 packages:
   remote_package:

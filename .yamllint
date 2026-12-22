@@ -1,0 +1,13 @@
+---
+extends: default
+
+ignore: |
+  .esphome/
+  .direnv/
+
+rules:
+  line-length:
+    max: 120
+  truthy:
+    # GitHub Actions uses an `on:` key; only check values.
+    check-keys: false
