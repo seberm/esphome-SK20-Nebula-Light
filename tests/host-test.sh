@@ -21,9 +21,18 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/build"
 
+# A free API port, so that parallel runs on one machine do not collide.
+port=$(python3 -I -c '
+import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])
+')
+
 python3 -I "$here/mkhost.py" "$device" "$work/build/device.yaml"
-cp "$here/host.yaml" "$work/build/host.yaml"
+sed "s/^  port: 16053\$/  port: $port/" "$here/host.yaml" >"$work/build/host.yaml"
+grep -q "^  port: $port\$" "$work/build/host.yaml"
 esphome compile "$work/build/host.yaml"
 program=$work/build/.esphome/build/nebulatest/.pioenvs/nebulatest/program
 
-python3 -I "$here/test.py" "$program" "$work" "$here/expected.txt" "${update[@]}"
+NEBULA_TEST_PORT=$port python3 -I "$here/test.py" "$program" "$work" "$here/expected.txt" "${update[@]}"

@@ -40,6 +40,8 @@
             pkgs.coreutils
             pkgs.gcc
             pkgs.git
+            pkgs.gnugrep
+            pkgs.gnused
             python
           ];
           text = ''exec bash tests/host-test.sh "$@"'';

@@ -14,6 +14,7 @@ logger:
   level: DEBUG
 
 api:
+  # tests/host-test.sh replaces this with a free port.
   port: 16053
 
 # Write preferences right away, so the test sees every save.
