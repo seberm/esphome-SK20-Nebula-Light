@@ -2,7 +2,7 @@
 [A] click turns on: switch=True scene=Scene - Red | light on b=0.50 rgb=1.00,0.00,0.62 effect=None | laser on b=0.60 rgb=1.00,1.00,1.00 effect=None | motor on speed=40
 [A] click 1: switch=True scene=Scene - Blue | light on b=0.50 rgb=0.50,0.00,1.00 effect=None | laser on b=0.60 rgb=1.00,1.00,1.00 effect=None | motor on speed=40
 [A] click 2: switch=True scene=Scene - Green | light on b=0.50 rgb=0.00,1.00,0.50 effect=None | laser on b=0.60 rgb=1.00,1.00,1.00 effect=None | motor on speed=40
-[A] click 3: switch=True scene=Scene - Dimmed | light on b=0.50 rgb=1.00,1.00,1.00 effect=None | laser on b=0.40 rgb=1.00,1.00,1.00 effect=None | motor on speed=40
+[A] click 3: switch=True scene=Scene - Dimmed | light on b=0.25 rgb=1.00,1.00,1.00 effect=None | laser on b=0.40 rgb=1.00,1.00,1.00 effect=None | motor on speed=40
 [A] click 4: switch=True scene=Scene - Full | light on b=1.00 rgb=1.00,1.00,1.00 effect=None | laser on b=1.00 rgb=1.00,1.00,1.00 effect=None | motor on speed=40
 [A] click 5: switch=True scene=Scene - Party | light on b=1.00 rgb=1.00,1.00,1.00 effect=Party Colors | laser on b=1.00 rgb=1.00,1.00,1.00 effect=Party Blink | motor on speed=70
 [A] click wraps around: switch=True scene=Scene - Red | light on b=0.50 rgb=1.00,0.00,0.62 effect=None | laser on b=0.60 rgb=1.00,1.00,1.00 effect=None | motor on speed=40
