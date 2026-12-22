@@ -1,5 +1,4 @@
-# Gitignore settings for ESPHome
-# This is an example and may include too much for your use-case.
-# You can modify this file to suit your needs.
+# ESPHome creates a .gitignore in a config directory when there is none,
+# and its default one ignores secrets.yaml. tests/secrets.yaml holds dummy
+# values and is tracked, so keep this file.
 /.esphome/
-/secrets.yaml
