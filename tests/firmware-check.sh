@@ -4,7 +4,8 @@
 #
 # Usage: tests/firmware-check.sh   (run from the repository root)
 #
-# - `esphome config` of recommended_base.yaml (the README example),
+# - `esphome config` of recommended_base.yaml (the README example), with its
+#   remote package (the fork's master) replaced by this checkout's files,
 # - `esphome compile` of tests/firmware.yaml (this checkout's device files
 #   with WiFi/OTA/API, as deployed). PlatformIO fails the build if the app
 #   exceeds its flash partition.
@@ -12,7 +13,26 @@
 #   must fit there. The partition size is read from LibreTiny's board files.
 set -euo pipefail
 
-esphome config recommended_base.yaml >/dev/null
+# The copy stays in the repository root: !include and !secret resolve
+# relative to it.
+base=$(mktemp ./.recommended_base.XXXXXX.yaml)
+trap 'rm -f "$base"' EXIT
+python3 -I -c '
+import sys
+remote = """  remote_package:
+    url: https://github.com/seberm/esphome-SK20-Nebula-Light.git
+    ref: master
+    files: [platform_bk72xx.yaml, nebula_light_device.yaml]
+"""
+local = """  platform: !include platform_bk72xx.yaml
+  device: !include nebula_light_device.yaml
+"""
+s = open(sys.argv[1], encoding="utf-8").read()
+if s.count(remote) != 1:
+    sys.exit("firmware-check: remote package not found in " + sys.argv[1])
+open(sys.argv[2], "w", encoding="utf-8").write(s.replace(remote, local))
+' recommended_base.yaml "$base"
+esphome config "$base" >/dev/null
 esphome compile tests/firmware.yaml
 
 out=tests/.esphome/build/nebula/.pioenvs/nebula
