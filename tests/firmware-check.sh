@@ -43,12 +43,24 @@ if [ ${#ota[@]} -ne 1 ]; then
   exit 1
 fi
 
-board=${PLATFORMIO_CORE_DIR:-$HOME/.platformio}/platforms/libretiny/boards/_base/beken-72xx.json
+# The flash layout of the board in platform_bk72xx.yaml: the board file
+# merged over its `_base` files, later ones overriding earlier ones (as
+# LibreTiny does).
+boards=${PLATFORMIO_CORE_DIR:-$HOME/.platformio}/platforms/libretiny/boards
 limit=$(python3 -I -c '
-import json, sys
-start, size = json.load(open(sys.argv[1]))["flash"]["download"].split("+")
+import json, os, re, sys
+boards, platform = sys.argv[1], sys.argv[2]
+m = re.search(r"^\s*board:\s*(\S+)\s*$", open(platform).read(), re.M)
+if not m:
+    sys.exit("firmware-check: no board in " + platform)
+board = json.load(open(os.path.join(boards, m.group(1) + ".json")))
+flash = {}
+for base in board.get("_base", []):
+    flash.update(json.load(open(os.path.join(boards, "_base", base + ".json"))).get("flash", {}))
+flash.update(board.get("flash", {}))
+start, size = flash["download"].split("+")
 print(int(size, 16))
-' "$board")
+' "$boards" platform_bk72xx.yaml)
 size=$(stat -c %s "${ota[0]}")
 echo "OTA image: $size of $limit bytes ($((100 * size / limit)) %)"
 if [ "$size" -gt "$limit" ]; then
