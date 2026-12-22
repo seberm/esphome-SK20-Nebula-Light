@@ -23,7 +23,7 @@ import aioesphomeapi as api
 
 PROGRAM, WORK, EXPECTED = sys.argv[1], sys.argv[2], sys.argv[3]
 UPDATE = "--update" in sys.argv[4:]
-PORT = 16053
+PORT = int(os.environ.get("NEBULA_TEST_PORT", "16053"))  # set by host-test.sh
 PREFDIR = os.path.join(WORK, "prefs")
 SETTLE = 2.0  # seconds after each step; light transitions take 1 s
 # Minimum laser on/off switches during a step that ends in the party scene.
