@@ -8,7 +8,7 @@ fails when:
 - a preference changes during the scenario (that would be a flash write on
   the device),
 - the laser does not blink during a step that ends in the party scene,
-- the motor output is not 0 after boot or after turning off,
+- the motor output is not 0 after a step that leaves the device off,
 - the firmware logs an error.
 With --update, expected.txt is rewritten from this run instead.
 """
@@ -55,6 +55,7 @@ class Session:
         self.keys = {}
         self.states = {}
         self.prefs = None
+        self.motor = None  # last value written to the motor output
 
     def on_state(self, state):
         self.states[state.key] = state
@@ -90,6 +91,10 @@ class Session:
         )
         trace.append(line)
         print(line, flush=True)
+
+        self.motor = (motor_writes(log) or [self.motor])[-1]
+        if fmt("Nebula Main Switch") == "False" and self.motor != 0.0:
+            failures.append(f"[{self.phase}] {step}: motor output is {self.motor} while off, not 0")
 
         if fmt("Nebula Scene") == "Scene - Party" and fmt("Nebula Main Switch") == "True":
             toggles = laser_toggles(log)
@@ -201,13 +206,9 @@ def laser_toggles(lines):
     return len(values) - 1
 
 
-def motor_writes(log_path):
+def motor_writes(lines):
     """Values written to the motor PWM output, in order."""
-    return [
-        float(m.group(1))
-        for m in (re.search(r"motor_pwm=([\d.]+)", line) for line in open(log_path, errors="replace"))
-        if m
-    ]
+    return [float(m.group(1)) for m in (re.search(r"motor_pwm=([\d.]+)", line) for line in lines) if m]
 
 
 def errors_in(log_path):
@@ -236,13 +237,6 @@ async def main():
     log_b = await Session("B").run([("click after restart", click), ("off", turn_off)])
     for log in (log_a, log_b):
         failures.extend(f"firmware error: {e}" for e in errors_in(log))
-        motor = motor_writes(log)
-        # Each session boots with the motor off and ends with it turned off.
-        if not motor or motor[0] != 0.0 or motor[-1] != 0.0:
-            first, last = (motor[0], motor[-1]) if motor else (None, None)
-            failures.append(
-                f"{os.path.basename(log)}: motor output is not 0 when off (first {first}, last {last})"
-            )
 
     text = "\n".join(trace) + "\n"
     if UPDATE:
