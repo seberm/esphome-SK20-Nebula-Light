@@ -7,6 +7,8 @@ on:
   push:
     branches: [master]
   pull_request:
+  # Manual runs, e.g. of a branch in a fork without an open pull request
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,6 +21,7 @@ jobs:
   # yamllint + nixfmt
   lint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877  # v32.1.0
@@ -29,6 +32,7 @@ jobs:
   # Device logic on the ESPHome host platform (tests/host-test.sh)
   host-test:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877  # v32.1.0
@@ -39,6 +43,7 @@ jobs:
   # Full BK72xx firmware build + OTA size check (tests/firmware-check.sh)
   firmware:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     env:
       # Keep the PlatformIO toolchains in the workspace so they can be cached.
       PLATFORMIO_CORE_DIR: ${{ github.workspace }}/.cache/platformio
